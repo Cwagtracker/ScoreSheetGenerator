@@ -12,6 +12,7 @@ export interface RallyPdfRound {
   class_type: string;
   judge_name: string;
   round_number?: number;
+  blank_header?: boolean;
 }
 
 export interface RallyPdfLine {
@@ -63,7 +64,7 @@ const drawValue = (
   y: number,
   maximumWidth: number,
 ) => {
-  const cleaned = value.trim() || "—";
+  const cleaned = value.trim() || "";
   page.drawText(cleaned, {
     x,
     y,
@@ -79,7 +80,7 @@ async function drawCourseMap(
   page: PDFPage,
   upload: RallyCourseMapUpload,
 ) {
-  const box = { x: 30, y: 214, width: 342, height: 363 };
+  const box = { x: 27, y: 423, width: 300, height: 175 };
   page.drawRectangle({ ...box, color: rgb(1, 1, 1) });
   const padding = 5;
   const availableWidth = box.width - padding * 2;
@@ -127,18 +128,150 @@ async function drawCourseMap(
   });
 }
 
+function drawWritingLayout(page: PDFPage, font: PDFFont, bold: PDFFont) {
+  const navy = rgb(0.08, 0.18, 0.25),
+    rule = rgb(0.55, 0.64, 0.69);
+  const text = (
+    value: string,
+    x: number,
+    y: number,
+    size = 7,
+    fontChoice = font,
+  ) => page.drawText(value, { x, y, size, font: fontChoice, color: navy });
+  const band = (label: string, x: number, y: number, width: number) => {
+    page.drawRectangle({ x, y, width, height: 17, color: navy });
+    page.drawText(label, {
+      x: x + 5,
+      y: y + 5,
+      size: 7,
+      font: bold,
+      color: rgb(1, 1, 1),
+    });
+  };
+  band("COURSE MAP", 27, 598, 300);
+  page.drawRectangle({
+    x: 27,
+    y: 423,
+    width: 300,
+    height: 175,
+    borderColor: rule,
+    borderWidth: 0.6,
+  });
+  text("Insert the course map or draw it here.", 33, 584, 7);
+  text("Numbered stages, Start, Finish and joined signs.", 33, 572, 7);
+  band("DEDUCTION REMINDERS", 343, 598, 242);
+  const reminders = [
+    "1+  Heeling / position faults; minor crooked sits exempt",
+    "1-3  Handler foot cue",
+    "3  Extra cue (exceptions apply); retry; cone knocked over",
+    "4  Dropped food - course deduction",
+    "5  Wrong-direction turn; loud / intimidating cue",
+    "7  Each excess retry - course deduction",
+    "10  Listed retry-eligible errors: NQ if not retried",
+    "NQ  Missed exercise; elimination; continuous barking",
+    "NQ  Final exercise deduction of 10 points",
+    "RETRY  Success: replace prior points with 3 + new faults",
+  ];
+  reminders.forEach((line, i) => text(line, 347, 584 - i * 15.3, 8.8));
+  text("Selected examples; exercise-specific rules apply.", 347, 433, 7.2);
+  band("STAGE NOTES - KEEP ORIGINAL AND RETRY NOTES SEPARATE", 27, 398, 558);
+  for (let column = 0; column < 2; column++) {
+    const x = 27 + column * 285,
+      top = 398,
+      width = 273,
+      header = 18,
+      rowHeight = 25;
+    const edges = [0, 23, 128, 233, 273];
+    page.drawRectangle({
+      x,
+      y: top - header,
+      width,
+      height: header,
+      color: rgb(0.92, 0.95, 0.96),
+    });
+    for (const edge of edges)
+      page.drawLine({
+        start: { x: x + edge, y: top },
+        end: { x: x + edge, y: top - header - 11 * rowHeight },
+        thickness: 0.45,
+        color: rule,
+      });
+    for (let row = 0; row <= 11; row++)
+      page.drawLine({
+        start: { x, y: top - header - row * rowHeight },
+        end: { x: x + width, y: top - header - row * rowHeight },
+        thickness: 0.45,
+        color: rule,
+      });
+    text("STG", x + 3, top - 12, 6.5, bold);
+    text("FAULT / NOTES", x + 28, top - 12, 6.5, bold);
+    text("RETRY NOTES", x + 133, top - 12, 6, bold);
+    text("FINAL", x + 238, top - 12, 6, bold);
+    for (let row = 0; row < 11; row++)
+      text(
+        String(column * 11 + row + 1),
+        x + 6,
+        top - header - row * rowHeight - 15,
+        8,
+        bold,
+      );
+  }
+  const entryLine = (
+    label: string,
+    x: number,
+    y: number,
+    width: number,
+    size = 7,
+  ) => {
+    text(label, x, y, size, bold);
+    const start = x + bold.widthOfTextAtSize(label, size) + 6;
+    page.drawLine({
+      start: { x: start, y: y - 2 },
+      end: { x: x + width, y: y - 2 },
+      thickness: 0.5,
+      color: rule,
+    });
+  };
+  entryLine("RETRIES USED:", 27, 92, 174);
+  entryLine("LIMIT:", 219, 92, 130);
+  text("TIME:", 367, 92, 7, bold);
+  const time = "______ : ______ . ______";
+  text(time, 585 - font.widthOfTextAtSize(time, 8), 92, 8);
+  [
+    "STATION DEDUCTIONS",
+    "OTHER COURSE POINTS",
+    "TIME FAULTS",
+    "EXCESS RETRY POINTS",
+  ].forEach((label, index) => {
+    const x = 27 + index * 142;
+    text(label, x, 76, 6.8, bold);
+    page.drawLine({
+      start: { x, y: 63 },
+      end: { x: Math.min(x + 132, 585), y: 63 },
+      thickness: 0.5,
+      color: rule,
+    });
+  });
+  entryLine("TOTAL DEDUCTED:", 27, 49, 162, 6.8);
+  entryLine("FINAL SCORE (100 - TOTAL DEDUCTIONS):", 205, 49, 190, 6.8);
+  const result = "RESULT: Q / NQ / ABS / FEO";
+  text(result, 585 - bold.widthOfTextAtSize(result, 6.8), 49, 6.8, bold);
+  entryLine("Reason:", 27, 21, 273, 7);
+  entryLine("Judge signature:", 312, 21, 273, 7);
+}
+
 export async function createRallyScoreSheetPdf(
-  templateBytes: Uint8Array,
+  logoBytes: Uint8Array,
   rounds: RallyPdfRound[],
   lines: RallyPdfLine[],
   trialName: string,
   date: string,
   courseMaps: Record<string, RallyCourseMapUpload | undefined> = {},
 ) {
-  const template = await PDFDocument.load(templateBytes);
   const output = await PDFDocument.create();
   const font = await output.embedFont(StandardFonts.Helvetica);
   const bold = await output.embedFont(StandardFonts.HelveticaBold);
+  const logo = await output.embedPng(logoBytes);
   const rallyRounds = rounds.filter(isRallyRound);
 
   for (const round of rallyRounds) {
@@ -166,8 +299,14 @@ export async function createRallyScoreSheetPdf(
           ];
 
     for (const line of printableLines) {
-      const [page] = await output.copyPages(template, [0]);
-      output.addPage(page);
+      const page = output.addPage([612, 792]);
+      const logoScale = Math.min(96 / logo.width, 84 / logo.height);
+      page.drawImage(logo, {
+        x: 500 + (96 - logo.width * logoScale) / 2,
+        y: 700 + (84 - logo.height * logoScale) / 2,
+        width: logo.width * logoScale,
+        height: logo.height * logoScale,
+      });
       const navy = rgb(0.08, 0.18, 0.25);
       const rule = rgb(0.62, 0.7, 0.74);
       // Preserve the official logo at upper right while replacing the legacy
@@ -241,46 +380,36 @@ export async function createRallyScoreSheetPdf(
 
       field("HOST / EVENT", trialName, 27, 694, 310);
       field("DATE", date, 359, 694, 126);
-      field("JUDGE", round.judge_name || "TBA", 27, 660, 270);
+      field("JUDGE", round.judge_name || "", 27, 660, 270);
       field(
         "RALLY / ROUND",
-        `${round.class_name} / Round ${round.round_number || 1}`,
+        round.blank_header
+          ? ""
+          : `${round.class_name} / Round ${round.round_number || 1}`,
         311,
         660,
         140,
       );
-      field("DIVISION", line.division || "—", 465, 660, 54);
+      field("DIVISION", line.division || "", 465, 660, 54);
       field(
         "ENTRY TYPE",
-        (line.entryType || "regular").toUpperCase(),
+        round.blank_header ? "" : (line.entryType || "").toUpperCase(),
         531,
         660,
         54,
       );
-      field(
-        "C-Wags REGISTRATION",
-        line.registration || "Pending",
-        27,
-        626,
-        135,
-      );
+      field("C-Wags REGISTRATION", line.registration || "", 27, 626, 135);
       field(
         "JUMP HEIGHT",
-        line.jumpHeight ? `${line.jumpHeight}\"` : "Not set",
+        line.jumpHeight ? `${line.jumpHeight}\"` : "",
         174,
         626,
         64,
       );
-      field("HANDLER", line.handler || "—", 250, 626, 146);
-      field("DOG", line.dog || "—", 410, 626, 175);
+      field("HANDLER", line.handler || "", 250, 626, 146);
+      field("DOG", line.dog || "", 410, 626, 175);
 
-      page.drawText(`RUNNING POSITION: ${line.runningPosition ?? "-"}`, {
-        x: 27,
-        y: 597,
-        size: 8,
-        font: bold,
-        color: navy,
-      });
+      drawWritingLayout(page, font, bold);
       const map = courseMaps[round.id];
       if (map) await drawCourseMap(output, page, map);
 
@@ -291,7 +420,7 @@ export async function createRallyScoreSheetPdf(
         x: 26,
         y: 0,
         width: 560,
-        height: 25,
+        height: 14,
         color: rgb(1, 1, 1),
       });
       page.drawText(
@@ -306,8 +435,8 @@ export async function createRallyScoreSheetPdf(
       );
       if ((line.entryType || "").toLowerCase() === "feo") {
         page.drawText("FEO - SCORE IS NOT RECORDED OR PLACED", {
-          x: 330,
-          y: 565,
+          x: 300,
+          y: 734,
           size: 8,
           font: bold,
           color: rgb(0.75, 0.2, 0.05),

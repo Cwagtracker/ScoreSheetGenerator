@@ -3,6 +3,7 @@ import {
   OBEDIENCE_RULES,
   type ObedienceClassPlan,
 } from "./rules";
+import { normalizeCoursePlan } from "./planner";
 export type Participant = {
   id: string;
   handler: string;
@@ -16,6 +17,8 @@ export type Participant = {
 };
 export type Project = {
   version: 1;
+  blankHeader?: boolean;
+  sheetMode?: "blank" | "details" | "participants";
   discipline: "Rally" | "Obedience" | "Scent";
   trial: string;
   club: string;
@@ -33,7 +36,7 @@ export const newParticipant = (): Participant => ({
   handler: "",
   dog: "",
   registration: "",
-  division: "Standard",
+  division: "",
   entryType: "Regular",
   jumpHeight: "",
   position: "",
@@ -46,7 +49,7 @@ export const initialProject = (): Project => ({
   club: "",
   date: new Date().toLocaleDateString("en-CA"),
   judge: "",
-  className: "Level 1",
+  className: "Obedience 1",
   round: "1",
   level: 1,
   roundsPerSheet: 2,
@@ -55,6 +58,13 @@ export const initialProject = (): Project => ({
 });
 export function parseProject(text: string): Project {
   const p = JSON.parse(text);
+  if (
+    p?.sheetMode !== undefined &&
+    !["blank", "details", "participants"].includes(p.sheetMode)
+  )
+    throw Error("Invalid sheet type.");
+  if (p?.blankHeader !== undefined && typeof p.blankHeader !== "boolean")
+    throw Error("Invalid blank header setting.");
   if (
     !p ||
     p.version !== 1 ||
@@ -119,5 +129,5 @@ export function parseProject(text: string): Project {
     p.participants.length
   )
     throw Error("Duplicate participant identity.");
-  return p;
+  return { ...p, plan: normalizeCoursePlan(p.plan) };
 }

@@ -101,11 +101,12 @@ export function buildScentPages(
           className: pair[0].class_name,
           judge:
             pair.length === 1
-              ? pair[0].judge_name || "TBA"
+              ? pair[0].judge_name || ""
               : pair
+                  .filter((round) => round.judge_name?.trim())
                   .map(
                     (round) =>
-                      `R${round.round_number || 1}: ${round.judge_name || "TBA"}`,
+                      `R${round.round_number || 1}: ${round.judge_name || ""}`,
                   )
                   .join(" / "),
           rounds: pair,

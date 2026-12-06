@@ -672,7 +672,7 @@ export function defaultObediencePlan(
       segment: item.allowsPerformanceSegments ? 1 : undefined,
       exerciseFinished: true,
     })),
-    judgeOptions:   level === 3     ? { level3HeelingRequiredElement: "figure-8" }     : level === 5       ? { level5FigureEightSegment: "1" }       : {},
+    judgeOptions: {},
   };
 }
 
@@ -690,11 +690,6 @@ export function validateObediencePlan(
     issues.push({
       code: "ROUND_REQUIRED",
       message: "Select the actual trial round before finalizing.",
-    });
-  if (!plan.judgeName.trim())
-    issues.push({
-      code: "JUDGE_REQUIRED",
-      message: "A judge is required before finalizing.",
     });
 
   const ordered = [...plan.items].sort(
@@ -766,7 +761,7 @@ export function validateObediencePlan(
   if (plan.level === 2) {
     const heeling = ids.indexOf("l2-on-leash-heeling");
     const figure = ids.indexOf("l2-figure-8");
-    if (heeling < 0 || figure < 0 || Math.max(heeling, figure) > 1)
+    if (heeling !== 0 || figure !== 1)
       issues.push({
         code: "L2_HEELING_FIRST",
         message:

@@ -1,3 +1,4 @@
+import { testTemplates } from "./testTemplates";
 import { describe, it, expect } from "vitest";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { PDFDocument } from "pdf-lib";
@@ -127,7 +128,7 @@ it("JSON round trip and invalid schema", () => {
 });
 describe("PDF invariants", () => {
   for (const level of [1, 2, 3, 4, 5] as ObedienceLevel[])
-    it(`Level ${level}: score and readable reference pages`, async () => {
+    it(`Level ${level}: matches the one-page management layout`, async () => {
       const p = initialProject();
       p.level = level;
       p.className = `Level ${level}`;
@@ -137,14 +138,16 @@ describe("PDF invariants", () => {
         level3HeelingRequiredElement: "circle",
         level5FigureEightSegment: "1",
       };
+      p.plan.status = "finalized";
       const bytes = await makePdf(
         p,
         undefined,
         undefined,
         new Uint8Array(readFileSync("public/cwags-logo.png")),
+        testTemplates,
       );
       const doc = await PDFDocument.load(bytes);
-      expect(doc.getPageCount()).toBe(2);
+      expect(doc.getPageCount()).toBe(1);
       for (const page of doc.getPages())
         expect(page.getSize()).toEqual({ width: 612, height: 792 });
       mkdirSync("work/pdfs", { recursive: true });
@@ -153,11 +156,12 @@ describe("PDF invariants", () => {
   it("Rally produces one participant per page", async () => {
     const p = initialProject();
     p.discipline = "Rally";
+    p.className = "Starter";
     p.participants.push(newParticipant());
     const bytes = await makePdf(
       p,
       undefined,
-      new Uint8Array(readFileSync("public/rally-judge-sheet.pdf")),
+      new Uint8Array(readFileSync("public/cwags-logo.png")),
     );
     expect((await PDFDocument.load(bytes)).getPageCount()).toBe(2);
     writeFileSync("work/pdfs/rally.pdf", bytes);
@@ -173,7 +177,12 @@ describe("PDF invariants", () => {
         dog: `Dog ${i + 1}`,
         position: String(i + 1),
       }));
-      const bytes = await makePdf(p);
+      const bytes = await makePdf(
+        p,
+        undefined,
+        undefined,
+        new Uint8Array(readFileSync("public/cwags-logo.png")),
+      );
       expect((await PDFDocument.load(bytes)).getPageCount()).toBe(
         count === 1 ? 2 : 3,
       );
@@ -202,4 +211,10 @@ describe("PDF invariants", () => {
     expect(pages[0].dogs[0].lines[0]).toBeUndefined();
     expect(pages[0].dogs[0].lines[1]?.registration).toBe("123");
   });
+});
+
+it("allows an unnamed judge to finalize an otherwise valid course", () => {
+  const plan = defaultObediencePlan(1, "1", "");
+  plan.status = "finalized";
+  expect(validateObediencePlan(plan)).toEqual([]);
 });

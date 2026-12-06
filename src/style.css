@@ -417,3 +417,341 @@ a {
   background: white;
   box-shadow: 0 1px 4px #0002;
 }
+.import-box {
+  padding: 20px;
+  border: 1px solid #d6dfcc;
+  background: #f7f9f3;
+  border-radius: 8px;
+  margin-bottom: 22px;
+}
+.import-box h3 {
+  margin-top: 0;
+}
+.import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0;
+}
+.import-table {
+  overflow: auto;
+  max-height: 300px;
+  border: 1px solid #dce1d7;
+  margin: 16px 0;
+  background: white;
+}
+.import-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.import-table th {
+  background: #e6eddf;
+  text-align: left;
+  position: sticky;
+  top: 0;
+}
+.import-table th,
+.import-table td {
+  padding: 9px 11px;
+  border-bottom: 1px solid #e4e8df;
+}
+.import-box details {
+  margin-top: 16px;
+}
+.import-box .validation {
+  max-height: 240px;
+  overflow: auto;
+}
+.course li.course-locked {
+  cursor: default;
+  background: #edf0ec;
+  border-color: #b9c4b4;
+}
+.course li.course-linked {
+  border-left: 4px solid #567b98;
+  background: #f0f6fa;
+}
+.course .course-lock-label {
+  font-weight: 700;
+  color: #385b42;
+  margin-top: 5px;
+}
+.heeling-setup {
+  background: #f3f6ee;
+  border: 1px solid #d4dfc9;
+  padding: 20px;
+  border-radius: 8px;
+  margin: 20px 0;
+}
+.heeling-setup h3 {
+  margin: 0 0 10px;
+  font-size: 16px;
+}
+.heeling-setup p {
+  font-size: 13px;
+  margin: 8px 0 14px;
+  color: #526451;
+}
+.heeling-choice {
+  border-top: 1px solid #dce4d5;
+  padding-top: 14px;
+  margin-top: 14px;
+  font-size: 13px;
+}
+.heeling-choice label {
+  margin-top: 10px;
+}
+.continuation-option {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #d8e1d2;
+  max-width: 510px;
+}
+.continuation-option summary {
+  font-size: 12px;
+  color: #456443;
+}
+.continuation-option p {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: #596b5c;
+}
+.continuation-option .check {
+  font-size: 12px;
+  align-items: flex-start;
+  gap: 9px;
+}
+.continuation-option input {
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+.course > li > div:first-child {
+  min-width: 0;
+  flex: 1;
+}
+.course .arrows {
+  flex-shrink: 0;
+}
+.plan-heading {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: 12px;
+}
+.plan-heading .valid,
+.plan-heading .validation {
+  margin: 0;
+  padding: 4px 10px;
+}
+.management-info {
+  margin: 16px 0;
+  padding: 16px;
+  background: #eff6ff;
+  border: 1px solid #b6cdea;
+  border-radius: 7px;
+  font-size: 13px;
+}
+.management-info p {
+  font-weight: 400;
+  font-size: 12px;
+}
+.exercise-details {
+  margin: 12px 0;
+  padding: 10px;
+  background: #f7f8fa;
+  border: 1px solid #dce1e6;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.deduction-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.deduction-grid > div {
+  background: white;
+  padding: 10px;
+}
+.deduction-grid ul {
+  padding-left: 18px;
+}
+.deduction-grid li {
+  display: list-item !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  cursor: auto !important;
+  margin: 4px 0 !important;
+}
+.management-notes,
+.management-nq {
+  padding: 16px;
+  border-radius: 7px;
+  font-size: 13px;
+  margin: 16px 0;
+}
+.management-notes {
+  background: #f3f5f7;
+}
+.management-nq {
+  background: #fff7de;
+  border: 1px solid #e4cb7a;
+}
+.management-nq p {
+  font-size: 12px;
+}
+.management-selected {
+  background: #224e40 !important;
+  color: white !important;
+}
+.row-badges {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.row-badges > span {
+  background: #f1f4f8;
+  border: 1px solid #bdcbd8;
+  border-radius: 5px;
+  padding: 3px 8px;
+  font-size: 11px;
+}
+.management-planner .course li {
+  align-items: flex-start;
+}
+@media (max-width: 600px) {
+  .deduction-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.batch-import {
+  border-top: 4px solid #224e40;
+}
+.sample-layout {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(0, 3fr);
+  gap: 24px;
+  margin-top: 24px;
+}
+.sample-layout table {
+  min-width: 580px;
+}
+.sample-layout th {
+  text-align: left;
+}
+.batch-review,
+.upload-review {
+  margin-top: 24px;
+  border-top: 1px solid #dce1d7;
+  padding-top: 16px;
+}
+.active-class {
+  background: #eaf1e5;
+}
+.batch-output .pdf-pages {
+  max-height: 660px;
+  overflow: auto;
+  max-width: 780px;
+  margin: 20px auto;
+}
+.workflow-heading {
+  background: #edf1e8;
+}
+@media (max-width: 760px) {
+  .sample-layout {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+}
+.intro h1 {
+  font-size: 30px;
+  margin: 0 0 8px;
+}
+.intro {
+  margin-bottom: 20px;
+}
+main {
+  padding-top: 28px;
+}
+#class-setup,
+#batch-upload {
+  scroll-margin-top: 20px;
+}
+.preview-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0;
+  font-size: 12px;
+}
+.sheet-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+.sheet-choice {
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  background: #f7f8f3;
+  color: #203d37;
+  border: 2px solid #dce1d7;
+}
+.sheet-choice strong {
+  font-size: 17px;
+}
+.sheet-choice span {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.6;
+}
+.sheet-choice.selected {
+  background: #e8f0e1;
+  border-color: #224e40;
+  box-shadow: 0 0 0 1px #224e40;
+}
+.upload-step {
+  margin-top: 24px;
+  padding: 18px;
+  background: #edf2e8;
+  border-radius: 8px;
+}
+.upload-step h3 {
+  margin-top: 0;
+}
+@media (max-width: 760px) {
+  .sheet-choice-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.runner-order {
+  margin-top: 20px;
+  padding-top: 12px;
+  border-top: 1px solid #dce1d7;
+}
+.runner-order ol {
+  padding-left: 22px;
+}
+.runner-order li {
+  margin: 12px 0;
+  font-size: 13px;
+}
+.runner-order li > div {
+  display: flex;
+  gap: 6px;
+  margin-top: 5px;
+}
+.runner-order button {
+  padding: 5px 9px;
+  font-size: 12px;
+}

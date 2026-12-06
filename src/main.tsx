@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   initialProject,
@@ -7,32 +7,115 @@ import {
   type Project,
 } from "./model";
 import {
-  OBEDIENCE_RULES,
   defaultObediencePlan,
   validateObediencePlan,
   type ObedienceLevel,
 } from "./rules";
-import { makePdf } from "./pdf";
+import { makePdf, makeScentWorkbook } from "./pdf";
+import ObediencePlanner from "./ObediencePlanner";
 import type { RallyCourseMapUpload } from "./rally";
 import "./style.css";
 import Preview from "./Preview";
+import ParticipantImport from "./ParticipantImport";
+import ParticipantOrder from "./CompetitorOrder";
+import { makeBatchPdf } from "./batch";
+import { CLASS_NAMES, DIVISIONS } from "./classes";
+import { publicAsset } from "./assets";
+import { normalizeCoursePlan } from "./planner";
+import { projectForSheets, type SheetMode } from "./sheetMode";
 function App() {
   const [p, setP] = useState(initialProject),
+    [mode, setMode] = useState<SheetMode>("blank"),
     [preview, setPreview] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [map, setMap] = useState<RallyCourseMapUpload>(),
-    [drag, setDrag] = useState<number | null>(null);
+    [batchMaps, setBatchMaps] = useState<Record<number, RallyCourseMapUpload>>(
+      {},
+    ),
+    [batch, setBatch] = useState<Project[]>([]),
+    [activeClass, setActiveClass] = useState<number | null>(null),
+    [batchPreview, setBatchPreview] = useState("");
+  const clearBatchPreview = () => {
+    setBatchPreview((old) => {
+      if (old) URL.revokeObjectURL(old);
+      return "";
+    });
+  };
   const update = (patch: Partial<Project>) => {
-    setP((old) => ({ ...old, ...patch }));
+    clearBatchPreview();
+    setBatch((old) =>
+      old.map((item, i) => ({
+        ...item,
+        ...(patch.trial !== undefined ? { trial: patch.trial } : {}),
+        ...(patch.club !== undefined ? { club: patch.club } : {}),
+        ...(patch.date !== undefined ? { date: patch.date } : {}),
+        ...(i === activeClass ? patch : {}),
+        ...(i === activeClass && patch.plan
+          ? { plan: normalizeCoursePlan(patch.plan) }
+          : {}),
+      })),
+    );
+
+    setP((old) => ({
+      ...old,
+      ...patch,
+      ...(patch.plan ? { plan: normalizeCoursePlan(patch.plan) } : {}),
+    }));
     setPreview((old) => {
       if (old) URL.revokeObjectURL(old);
       return "";
     });
   };
-  const plan = { ...p.plan, judgeName: p.judge, trialRoundId: p.round };
+  const printable = projectForSheets(p, mode);
+  const plan = {
+    ...p.plan,
+    judgeName: printable.judge,
+    trialRoundId: printable.round || "1",
+  };
   const issues =
     p.discipline === "Obedience" ? validateObediencePlan(plan) : [];
+  useEffect(() => {
+    if (mode !== "blank") return;
+    let cancelled = false;
+    let url = "";
+    setBusy(true);
+    setError("");
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        const response = await fetch(publicAsset("cwags-logo.png"));
+        if (!response.ok) throw Error("Unable to load the sheet logo.");
+        const logo = new Uint8Array(await response.arrayBuffer());
+        const bytes = await makePdf(
+          projectForSheets(p, "blank"),
+          map,
+          undefined,
+          logo,
+          undefined,
+          true,
+        );
+        if (cancelled) return;
+        url = URL.createObjectURL(
+          new Blob([bytes as BlobPart], { type: "application/pdf" }),
+        );
+        setPreview(url);
+      })()
+        .catch((e) => {
+          if (!cancelled)
+            setError(
+              e instanceof Error ? e.message : "Unable to preview sheet.",
+            );
+        })
+        .finally(() => {
+          if (!cancelled) setBusy(false);
+        });
+    }, 200);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [mode, p, map]);
   const save = (blob: Blob, name: string) => {
     const url = URL.createObjectURL(blob),
       a = document.createElement("a");
@@ -41,14 +124,21 @@ function App() {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-  async function generate() {
+  async function generate(draftPreview = false, source = printable) {
     setBusy(true);
     setError("");
     try {
       const logo = new Uint8Array(
-        await (await fetch("/cwags-logo.png")).arrayBuffer(),
+        await (await fetch(publicAsset("cwags-logo.png"))).arrayBuffer(),
       );
-      const bytes = await makePdf(p, map, undefined, logo);
+      const bytes = await makePdf(
+        draftPreview
+          ? { ...printable, plan: { ...printable.plan, status: "draft" } }
+          : source,
+        map,
+        undefined,
+        logo,
+      );
       if (preview) URL.revokeObjectURL(preview);
       setPreview(
         URL.createObjectURL(
@@ -61,17 +151,34 @@ function App() {
       setBusy(false);
     }
   }
-  function move(from: number, to: number) {
-    if (to < 0 || to >= p.plan.items.length) return;
-    const items = [...p.plan.items];
-    items.splice(to, 0, items.splice(from, 1)[0]);
-    update({
-      plan: {
-        ...p.plan,
-        items: items.map((i, n) => ({ ...i, performanceOrder: n + 1 })),
-      },
-    });
+  async function generateBatch() {
+    setBusy(true);
+    setError("");
+    try {
+      const bytes = await makeBatchPdf(batch, undefined, batchMaps);
+      const blob = new Blob([bytes as BlobPart], { type: "application/pdf" });
+      clearBatchPreview();
+      setBatchPreview(URL.createObjectURL(blob));
+      save(blob, "cwags-all-classes.pdf");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to create batch.");
+    } finally {
+      setBusy(false);
+    }
   }
+  const chooseClass = (index: number) => {
+    setMode("participants");
+    setActiveClass(index);
+    setP(batch[index]);
+    setMap(batchMaps[index]);
+    document
+      .getElementById("class-setup")
+      ?.scrollIntoView({ behavior: "smooth" });
+    setPreview((old) => {
+      if (old) URL.revokeObjectURL(old);
+      return "";
+    });
+  };
   function field(label: string, key: keyof Project, type = "text") {
     return (
       <label>
@@ -89,7 +196,7 @@ function App() {
     <>
       <header>
         <a className="brand" href="#main">
-          <img src="/cwags-logo.png" alt="C-Wags" />
+          <img src={publicAsset("cwags-logo.png")} alt="C-Wags" />
           <span>
             Score Sheet Studio<small>RALLY · OBEDIENCE · SCENT</small>
           </span>
@@ -98,36 +205,137 @@ function App() {
       </header>
       <main id="main">
         <div className="intro">
-          <div className="eyebrow">LESS PAPERWORK. MORE RING TIME.</div>
-          <h1>
-            A good day starts with
-            <br />a clear score sheet.
-          </h1>
+          <h1>Print your C-Wags score sheets</h1>
+          <p>Choose how much you want to fill in before printing.</p>
+        </div>
+        <section className="sheet-choices" aria-label="Sheet type">
+          <h2>Choose your sheets</h2>
+          <div className="sheet-choice-grid">
+            {(
+              [
+                [
+                  "blank",
+                  "1. Blank sheets",
+                  "Leave the header and competitor spaces empty for handwriting. For Obedience, select the class and arrange the exercises.",
+                ],
+                [
+                  "details",
+                  "2. Event details only",
+                  "Fill in any header details: trial, host, date, judge, class and round. Competitor spaces stay blank.",
+                ],
+                [
+                  "participants",
+                  "3. Event details and participants",
+                  "Use the sample spreadsheet to enter every class and round, then download the whole trial in one PDF.",
+                ],
+              ] as const
+            ).map(([value, title, description]) => (
+              <button
+                key={value}
+                aria-pressed={mode === value}
+                className={
+                  mode === value ? "sheet-choice selected" : "sheet-choice"
+                }
+                onClick={() => {
+                  setMode(value);
+                  setPreview("");
+                  clearBatchPreview();
+                  if (value !== "participants") setActiveClass(null);
+                  else if (batch.length) {
+                    setActiveClass(0);
+                    setP(batch[0]);
+                    setMap(batchMaps[0]);
+                  }
+                }}
+              >
+                <strong>{title}</strong>
+                <span>{description}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+        {mode === "participants" && (
+          <>
+            <ParticipantImport
+              project={p}
+              batch={batch}
+              activeClass={activeClass}
+              busy={busy}
+              onEdit={chooseClass}
+              onGenerate={() => void generateBatch()}
+              onLoadAll={(projects) => {
+                setBatch(projects);
+                setBatchMaps({});
+                setActiveClass(0);
+                setP(projects[0]);
+                setMap(undefined);
+                setPreview("");
+                clearBatchPreview();
+                setError("");
+              }}
+            />
+            {batchPreview && (
+              <section className="batch-output">
+                <h2>Your complete trial PDF</h2>
+                <a
+                  className="button download"
+                  href={batchPreview}
+                  download="cwags-all-classes.pdf"
+                >
+                  Download all classes again
+                </a>{" "}
+                <a href={batchPreview} target="_blank" rel="noreferrer">
+                  Open full-size PDF
+                </a>
+                <Preview url={batchPreview} />
+              </section>
+            )}
+          </>
+        )}
+        <section className="workflow-heading">
+          <h2>
+            {mode === "blank"
+              ? "Blank sheets"
+              : mode === "details"
+                ? "Fill in the event header"
+                : "Review event details and courses"}
+          </h2>
           <p>
-            Set up your event, add your teams, and print sheets your judge can
-            use.
+            {mode === "blank"
+              ? "No date, judge, round, host or trial name is needed. Choose the discipline; Obedience also needs its class and exercise order. All other boxes print empty."
+              : mode === "details"
+                ? "Fill in only the header details you want printed. Leave any other boxes empty for handwriting. No competitors are included."
+                : "Upload your classes above, then review the event details and each Obedience course below. Event name, host and date apply to the whole batch."}
           </p>
-        </div>
-        <div className="notice">
-          <strong>Save a project file to keep your work.</strong> Unsaved data
-          lives in this browser tab and is lost when it closes or reloads.
-          Course maps are temporary and are not included in project files.
-        </div>
+        </section>
         <div className="toolbar">
           <button
             onClick={() =>
               save(
-                new Blob([JSON.stringify(p, null, 2)], {
-                  type: "application/json",
-                }),
+                new Blob(
+                  [
+                    JSON.stringify(
+                      {
+                        ...p,
+                        sheetMode: mode,
+                        ...(batch.length ? { batch } : {}),
+                      },
+                      null,
+                      2,
+                    ),
+                  ],
+                  {
+                    type: "application/json",
+                  },
+                ),
                 "cwags-project.json",
               )
             }
           >
-            Save project JSON
+            Save project
           </button>
           <label className="button">
-            Open project JSON
+            Open saved project
             <input
               className="file"
               type="file"
@@ -138,7 +346,26 @@ function App() {
                   if (f) {
                     if (f.size > 2_000_000)
                       throw Error("Project file must be under 2 MB.");
-                    update(parseProject(await f.text()));
+                    const text = await f.text();
+                    const parsed = parseProject(text);
+                    const saved = JSON.parse(text).batch;
+                    const projects: Project[] = Array.isArray(saved)
+                      ? saved.map((item: unknown) =>
+                          parseProject(JSON.stringify(item)),
+                        )
+                      : [];
+                    if (projects.length > 100)
+                      throw Error("Too many classes in project.");
+                    setBatch(projects);
+                    setBatchMaps({});
+                    setActiveClass(projects.length ? 0 : null);
+                    setP(projects[0] || parsed);
+                    setMode(
+                      parsed.sheetMode ||
+                        (projects.length ? "participants" : "details"),
+                    );
+                    setPreview("");
+                    clearBatchPreview();
                     setMap(undefined);
                     setError("");
                   }
@@ -150,12 +377,27 @@ function App() {
             />
           </label>
         </div>
-        <div className="workspace">
+        <p className="hint">
+          Save your project to keep all classes and course plans. Unsaved work
+          is lost when this tab closes or reloads. Course maps are temporary;
+          add them again after opening a saved project.
+        </p>
+        <div className="workspace" id="class-setup">
           <div>
             <section>
+              {activeClass !== null && (
+                <a href="#batch-upload">
+                  ← Back to all classes and batch download
+                </a>
+              )}
               <div className="section-head">
-                <span>01</span>
-                <h2>Event & class</h2>
+                <span>1</span>
+                <h2>
+                  {mode === "blank" ? "Discipline & course" : "Event & class"}
+                  {activeClass !== null
+                    ? ` · Batch class ${activeClass + 1}`
+                    : ""}
+                </h2>
               </div>
               <div className="tabs" role="group" aria-label="Discipline">
                 {(["Rally", "Obedience", "Scent"] as const).map((d) => (
@@ -168,10 +410,10 @@ function App() {
                         discipline: d,
                         className:
                           d === "Obedience"
-                            ? `Level ${p.level}`
+                            ? `Obedience ${p.level}`
                             : d === "Rally"
                               ? "Starter"
-                              : "Scent Level 1",
+                              : "Patrol 1",
                       })
                     }
                   >
@@ -180,10 +422,14 @@ function App() {
                 ))}
               </div>
               <div className="fields">
-                {field("Trial / event name", "trial")}
-                {field("Host / club", "club")}
-                {field("Event date", "date", "date")}
-                {field("Judge", "judge")}
+                {mode !== "blank" && (
+                  <>
+                    {field("Trial / event name", "trial")}
+                    {field("Host / club", "club")}
+                    {field("Event date", "date", "date")}
+                    {field("Judge (optional)", "judge")}
+                  </>
+                )}
                 {p.discipline === "Obedience" ? (
                   <label>
                     Obedience level
@@ -193,26 +439,46 @@ function App() {
                         const level = Number(e.target.value) as ObedienceLevel;
                         update({
                           level,
-                          className: `Level ${level}`,
+                          className: `Obedience ${level}`,
                           plan: defaultObediencePlan(level, p.round, p.judge),
                         });
                       }}
                     >
                       {[1, 2, 3, 4, 5].map((n) => (
                         <option key={n} value={n}>
-                          Level {n}
+                          Obedience {n}
                         </option>
                       ))}
                     </select>
                   </label>
-                ) : (
-                  field("Class", "className")
-                )}
-                {field(
-                  p.discipline === "Scent" ? "Starting round" : "Round",
-                  "round",
-                  "number",
-                )}
+                ) : mode !== "blank" ? (
+                  <label>
+                    Class
+                    <select
+                      value={p.className}
+                      onChange={(e) => update({ className: e.target.value })}
+                    >
+                      {!CLASS_NAMES[p.discipline].some(
+                        (name) => name === p.className,
+                      ) && (
+                        <option value={p.className}>
+                          {p.className} (saved name)
+                        </option>
+                      )}
+                      {CLASS_NAMES[p.discipline].map((name) => (
+                        <option key={name} value={name}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
+                {mode !== "blank" &&
+                  field(
+                    p.discipline === "Scent" ? "Starting round" : "Round",
+                    "round",
+                    "number",
+                  )}
               </div>
               {p.discipline === "Scent" && (
                 <>
@@ -248,11 +514,18 @@ function App() {
                         setError("Map must be under 10 MB.");
                         return;
                       }
-                      setMap({
+                      const upload = {
                         bytes: new Uint8Array(await f.arrayBuffer()),
                         fileName: f.name,
                         mimeType: f.type,
-                      });
+                      };
+                      setMap(upload);
+                      if (activeClass !== null)
+                        setBatchMaps((old) => ({
+                          ...old,
+                          [activeClass]: upload,
+                        }));
+                      clearBatchPreview();
                       setPreview("");
                     }}
                   />
@@ -264,6 +537,13 @@ function App() {
                     <button
                       onClick={() => {
                         setMap(undefined);
+                        if (activeClass !== null)
+                          setBatchMaps((old) => {
+                            const next = { ...old };
+                            delete next[activeClass];
+                            return next;
+                          });
+                        clearBatchPreview();
                         setPreview("");
                       }}
                     >
@@ -273,330 +553,206 @@ function App() {
                 </label>
               )}
             </section>
-            <section>
-              <div className="section-head">
-                <span>02</span>
-                <h2>Participants</h2>
-              </div>
-              {p.participants.map((d, index) => (
-                <fieldset key={d.id}>
-                  <legend>Team {index + 1}</legend>
-                  <div className="fields">
-                    {(
-                      [
-                        ["Handler", "handler"],
-                        ["Dog", "dog"],
-                        ["C-Wags number", "registration"],
-                        ["Division", "division"],
-                        ["Entry type", "entryType"],
-                        ["Running position", "position"],
-                        ...(p.discipline !== "Scent"
-                          ? [["Jump height", "jumpHeight"]]
-                          : []),
-                      ] as [string, keyof typeof d][]
-                    ).map(([label, key]) => (
-                      <label key={key}>
-                        {label}
-                        <input
-                          maxLength={100}
-                          value={String(d[key])}
-                          onChange={(e) =>
-                            update({
-                              participants: p.participants.map((x) =>
-                                x.id === d.id
-                                  ? { ...x, [key]: e.target.value }
-                                  : x,
-                              ),
-                            })
-                          }
-                        />
-                      </label>
-                    ))}
-                  </div>
-                  {p.discipline === "Scent" && (
-                    <div className="checks">
-                      {Array.from(
-                        { length: p.roundsPerSheet },
-                        (_, i) => i + 1,
-                      ).map((r) => (
-                        <label key={r}>
-                          <input
-                            type="checkbox"
-                            checked={d.rounds.includes(r)}
-                            onChange={(e) =>
-                              update({
-                                participants: p.participants.map((x) =>
-                                  x.id === d.id
-                                    ? {
-                                        ...x,
-                                        rounds: e.target.checked
-                                          ? [...x.rounds, r]
-                                          : x.rounds.filter((n) => n !== r),
-                                      }
-                                    : x,
-                                ),
-                              })
-                            }
-                          />
-                          Round {(Number(p.round) || 1) + r - 1}
-                        </label>
-                      ))}
-                    </div>
-                  )}
-                  <button
-                    className="text-button"
-                    disabled={p.participants.length === 1}
-                    onClick={() =>
-                      update({
-                        participants: p.participants.filter(
-                          (x) => x.id !== d.id,
-                        ),
-                      })
-                    }
-                  >
-                    Remove team
-                  </button>
-                </fieldset>
-              ))}
-              <button
-                onClick={() =>
-                  update({
-                    participants: [...p.participants, newParticipant()],
-                  })
-                }
-              >
-                + Add participant
-              </button>
-            </section>
             {p.discipline === "Obedience" && (
+              <ObediencePlanner
+                plan={plan}
+                onChange={(next) => update({ plan: next })}
+                onPreview={() => void generate(true)}
+                onSaveDraft={(next) => {
+                  update({ plan: next });
+                  save(
+                    new Blob(
+                      [
+                        JSON.stringify(
+                          {
+                            ...p,
+                            plan: next,
+                            sheetMode: mode,
+                            ...(batch.length
+                              ? {
+                                  batch: batch.map((item, i) =>
+                                    i === activeClass
+                                      ? { ...p, plan: next }
+                                      : item,
+                                  ),
+                                }
+                              : {}),
+                          },
+                          null,
+                          2,
+                        ),
+                      ],
+                      {
+                        type: "application/json",
+                      },
+                    ),
+                    "cwags-project.json",
+                  );
+                }}
+              />
+            )}
+            {mode === "participants" && (
               <section>
                 <div className="section-head">
-                  <span>03</span>
-                  <h2>Judge's course planner</h2>
+                  <span>{p.discipline === "Obedience" ? "03" : "02"}</span>
+                  <h2>Participants (optional)</h2>
                 </div>
                 <p className="hint">
-                  Drag exercises to arrange the course, or use the arrow
-                  buttons. Scores always count each exercise once.
+                  You can print sheets without participant details and fill them
+                  in by hand at the event. Leave the fields below empty, or add
+                  teams if you want prefilled sheets.
                 </p>
-                {OBEDIENCE_RULES[p.level].notes.map((n) => (
-                  <p className="rule" key={n}>
-                    {n}
-                  </p>
-                ))}
-                {p.level === 3 && (
-  <>
-    <label>
-      Required Heeling element
-      <select
-        value={
-          p.plan.judgeOptions.level3HeelingRequiredElement || "figure-8"
-        }
-        onChange={(e) =>
-          update({
-            plan: {
-              ...p.plan,
-              judgeOptions: {
-                ...p.plan.judgeOptions,
-                level3HeelingRequiredElement: e.target.value,
-              },
-            },
-          })
-        }
-      >
-        <option value="circle">Circle</option>
-        <option value="figure-8">Figure 8</option>
-        <option value="270-turn">270-degree turn</option>
-      </select>
-    </label>
-    <p className="hint">
-      Default: Figure 8. You may select Circle or 270-degree turn instead
-      from the list.
-    </p>
-  </>
-)}
-                {p.level === 5 && (
-  <>
-    <label>
-      Section containing Figure 8
-      <select
-        value={p.plan.judgeOptions.level5FigureEightSegment || "1"}
-        onChange={(e) =>
-          update({
-            plan: {
-              ...p.plan,
-              judgeOptions: {
-                ...p.plan.judgeOptions,
-                level5FigureEightSegment: e.target.value,
-              },
-            },
-          })
-        }
-      >
-        {p.plan.items
-          .filter((i) => i.segment)
-          .map((i) => (
-            <option key={i.segment} value={i.segment}>
-              Section {i.segment}
-            </option>
-          ))}
-      </select>
-    </label>
-    <p className="hint">
-      Default: Section 1. Select a different section if the Figure 8 will
-      be performed elsewhere.
-    </p>
-  </>
-)}
-                <ol className="course">
-                  {p.plan.items.map((item, index) => {
-                    const def = OBEDIENCE_RULES[p.level].exercises.find(
-                      (e) => e.id === item.exerciseId,
-                    )!;
-                    return (
-                      <li
-                        key={`${item.exerciseId}-${item.segment}`}
-                        draggable
-                        onDragStart={() => setDrag(index)}
-                        onDragOver={(e) => e.preventDefault()}
-                        onDrop={() => {
-                          if (drag !== null) move(drag, index);
-                          setDrag(null);
-                        }}
-                      >
-                        <div>
-                          <strong>
-                            {index + 1}. {def.name}
-                            {item.segment ? ` · Section ${item.segment}` : ""}
-                          </strong>
-                          <small>
-                            {def.passFail
-                              ? "Pass / Fail"
-                              : `${def.maximumPoints} points${item.segment ? " shared across sections" : ""}`}
-                          </small>
-                          {p.level === 5 && item.segment && (
-                            <label className="check">
-                              <input
-                                type="checkbox"
-                                checked={item.exerciseFinished === false}
-                                onChange={(e) =>
-                                  update({
-                                    plan: {
-                                      ...p.plan,
-                                      items: p.plan.items.map((x, n) =>
-                                        n === index
-                                          ? {
-                                              ...x,
-                                              exerciseFinished:
-                                                !e.target.checked,
-                                            }
-                                          : x,
-                                      ),
-                                    },
-                                  })
-                                }
-                              />
-                              Combine with one following exercise
-                            </label>
-                          )}
-                        </div>
-                        <div className="arrows">
-                          <button
-                            aria-label={`Move ${def.name} up`}
-                            disabled={!index}
-                            onClick={() => move(index, index - 1)}
-                          >
-                            ↑
-                          </button>
-                          <button
-                            aria-label={`Move ${def.name} down`}
-                            disabled={index === p.plan.items.length - 1}
-                            onClick={() => move(index, index + 1)}
-                          >
-                            ↓
-                          </button>
-                          {item.segment && item.segment > 1 && (
-                            <button
-                              aria-label="Remove Heeling section"
-                              onClick={() =>
+
+                {p.participants.map((d, index) => (
+                  <fieldset key={d.id}>
+                    <legend>Team {index + 1}</legend>
+                    <div className="fields">
+                      {(
+                        [
+                          ["Handler", "handler"],
+                          ["Dog", "dog"],
+                          ["C-Wags number", "registration"],
+                          ["Division", "division"],
+                          ["Entry type", "entryType"],
+
+                          ...(p.discipline !== "Scent"
+                            ? [["Jump height", "jumpHeight"]]
+                            : []),
+                        ] as [string, keyof typeof d][]
+                      ).map(([label, key]) => (
+                        <label key={key}>
+                          {label}
+                          {key === "division" && p.discipline !== "Scent" ? (
+                            <select
+                              value={d.division}
+                              onChange={(e) =>
                                 update({
-                                  plan: {
-                                    ...p.plan,
-                                    items: p.plan.items
-                                      .filter((_, n) => n !== index)
-                                      .map((x, n) => ({
-                                        ...x,
-                                        performanceOrder: n + 1,
-                                      })),
-                                  },
+                                  participants: p.participants.map((x) =>
+                                    x.id === d.id
+                                      ? { ...x, division: e.target.value }
+                                      : x,
+                                  ),
                                 })
                               }
                             >
-                              ×
-                            </button>
+                              <option value="">Choose division</option>
+                              {d.division &&
+                                !DIVISIONS.some(
+                                  ([code]) => code === d.division,
+                                ) && (
+                                  <option value={d.division}>
+                                    {d.division}
+                                  </option>
+                                )}
+                              {DIVISIONS.map(([code, label]) => (
+                                <option key={code} value={code}>
+                                  {label}
+                                </option>
+                              ))}
+                            </select>
+                          ) : key === "entryType" ? (
+                            <select
+                              value={d.entryType}
+                              onChange={(e) =>
+                                update({
+                                  participants: p.participants.map((x) =>
+                                    x.id === d.id
+                                      ? { ...x, entryType: e.target.value }
+                                      : x,
+                                  ),
+                                })
+                              }
+                            >
+                              <option value="Regular">Regular</option>
+                              <option value="FEO">FEO</option>
+                            </select>
+                          ) : (
+                            <input
+                              maxLength={100}
+                              value={String(d[key])}
+                              onChange={(e) =>
+                                update({
+                                  participants: p.participants.map((x) =>
+                                    x.id === d.id
+                                      ? { ...x, [key]: e.target.value }
+                                      : x,
+                                  ),
+                                })
+                              }
+                            />
                           )}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ol>
-                {[1, 3, 5].includes(p.level) && (
-                  <button
-                    onClick={() => {
-                      const first = p.plan.items.find((i) => i.segment)!;
-                      const next =
-                        Math.max(...p.plan.items.map((i) => i.segment || 0)) +
-                        1;
-                      update({
-                        plan: {
-                          ...p.plan,
-                          items: [
-                            ...p.plan.items,
-                            {
-                              ...first,
-                              segment: next,
-                              performanceOrder: p.plan.items.length + 1,
-                            },
-                          ],
-                        },
-                      });
-                    }}
-                  >
-                    + Add Heeling section
-                  </button>
-                )}
-                <div
-                  className={issues.length ? "validation" : "valid"}
-                  role="status"
-                >
-                  {issues.length ? (
-                    <>
-                      <strong>Before exporting:</strong>
-                      <ul>
-                        {issues.map((i) => (
-                          <li key={i.code + i.exerciseId}>{i.message}</li>
-                        ))}
-                      </ul>
-                    </>
-                  ) : (
-                    "Course order is valid."
-                  )}
-                </div>
-                <details>
-                  <summary>Points, descriptions & deductions</summary>
-                  {OBEDIENCE_RULES[p.level].exercises.map((e) => (
-                    <article key={e.id}>
-                      <h3>
-                        {e.name} · {e.maximumPoints ?? "Pass/fail"}
-                      </h3>
-                      <p>{e.description}</p>
-                      {Object.entries(e.deductions).map(([k, v]) => (
-                        <p key={k}>
-                          <strong>{k}:</strong> {v.join("; ")}
-                        </p>
+                        </label>
                       ))}
-                    </article>
-                  ))}
-                </details>
+                    </div>
+                    {p.discipline === "Scent" && (
+                      <label>
+                        Round
+                        <select
+                          value={
+                            p.roundsPerSheet === 1
+                              ? "1"
+                              : d.rounds.length === 2
+                                ? "both"
+                                : String(d.rounds[0] || 1)
+                          }
+                          onChange={(e) =>
+                            update({
+                              participants: p.participants.map((person) =>
+                                person.id === d.id
+                                  ? {
+                                      ...person,
+                                      rounds:
+                                        e.target.value === "both"
+                                          ? [1, 2]
+                                          : [Number(e.target.value)],
+                                    }
+                                  : person,
+                              ),
+                            })
+                          }
+                        >
+                          <option value="1">
+                            Round {Number(p.round) || 1}
+                          </option>
+                          {p.roundsPerSheet === 2 && (
+                            <>
+                              <option value="2">
+                                Round {(Number(p.round) || 1) + 1}
+                              </option>
+                              <option value="both">Both rounds</option>
+                            </>
+                          )}
+                        </select>
+                        <span className="hint">
+                          Choose which round this dog is entered in. Select a
+                          two-round sheet above to enter both.
+                        </span>
+                      </label>
+                    )}
+                    <button
+                      className="text-button"
+                      disabled={p.participants.length === 1}
+                      onClick={() =>
+                        update({
+                          participants: p.participants.filter(
+                            (x) => x.id !== d.id,
+                          ),
+                        })
+                      }
+                    >
+                      Remove team
+                    </button>
+                  </fieldset>
+                ))}
+                <button
+                  onClick={() =>
+                    update({
+                      participants: [...p.participants, newParticipant()],
+                    })
+                  }
+                >
+                  + Add participant
+                </button>
               </section>
             )}
           </div>
@@ -605,23 +761,70 @@ function App() {
               <div className="eyebrow">READY FOR THE RING</div>
               <h2>Your printable sheets</h2>
               <p>
-                {p.participants.length} team
-                {p.participants.length === 1 ? "" : "s"} · {p.discipline}
+                {mode === "participants" &&
+                p.participants.some(
+                  (d) =>
+                    d.handler.trim() || d.dog.trim() || d.registration.trim(),
+                )
+                  ? `${p.participants.length} team${p.participants.length === 1 ? "" : "s"}`
+                  : "Blank sheets · fill in by hand"}{" "}
+                · {p.discipline}
               </p>
               <p className="hint">
                 US Letter · Clear scoring spaces
                 <br />
                 {p.discipline === "Obedience"
-                  ? "Includes exercise reference pages."
+                  ? "Trial Management layout: one participant per page."
                   : "Professional judge sheet layout."}
+              </p>
+              <p className="hint">
+                Participant details are optional. Blank sheets can be
+                handwritten at the event.
               </p>
               <button
                 className="primary"
                 disabled={busy || issues.length > 0}
-                onClick={generate}
+                onClick={() => void generate()}
               >
                 {busy ? "Preparing PDF…" : "Preview score sheets"}
               </button>
+              {p.discipline === "Scent" && (
+                <button
+                  onClick={async () => {
+                    try {
+                      const logo = new Uint8Array(
+                        await (
+                          await fetch(publicAsset("cwags-logo.png"))
+                        ).arrayBuffer(),
+                      );
+                      save(
+                        new Blob(
+                          [makeScentWorkbook(printable, logo) as BlobPart],
+                          {
+                            type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                          },
+                        ),
+                        "Scent-Score-Sheets.xlsx",
+                      );
+                    } catch (e) {
+                      setError(String(e));
+                    }
+                  }}
+                >
+                  Download Scent Excel
+                </button>
+              )}
+              {mode === "participants" && p.participants.length > 1 && (
+                <ParticipantOrder
+                  people={p.participants}
+                  disabled={busy || issues.length > 0}
+                  onChange={(people) => {
+                    const next = { ...p, participants: people };
+                    update({ participants: people });
+                    void generate(false, projectForSheets(next, mode));
+                  }}
+                />
+              )}
               {preview && (
                 <>
                   <a

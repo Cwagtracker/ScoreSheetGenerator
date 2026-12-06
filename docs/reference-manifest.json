@@ -1,0 +1,26 @@
+[
+  {
+    "path": "src/lib/disciplineScoreSheetPdf.ts",
+    "sha256": "A6BF0C63D9CF36344F7473937C1A93CB6CA2A8C789A61B4E4F0B17978C8DE76C"
+  },
+  {
+    "path": "src/lib/rallyScoreSheetPdf.ts",
+    "sha256": "C54F67D3ACAADFCECE93D5E63304570112A0164670D3BC7B62D79E0F0F107559"
+  },
+  {
+    "path": "src/lib/scentScoreSheetWorkbook.ts",
+    "sha256": "87584D9CFDDCE7070976A9ED84DF5FE3376670C866E0CAA1EBF9590599225AA8"
+  },
+  {
+    "path": "src/lib/obedienceRules.ts",
+    "sha256": "2951E4394CBE5138FEADA817D8021E3E425CB1EEA7CF41832B8BEAC379A77B34"
+  },
+  {
+    "path": "src/lib/scentScoreSheetLayout.ts",
+    "sha256": "91F0B132CA8FA93353ECDD8B15BDE59B627B73AB58795077B1B7F336A15FD312"
+  },
+  {
+    "path": "src/app/dashboard/trials/[trialId]/obedience-plans/page.tsx",
+    "sha256": "24556FD42F48B8F4896589ED0B03F84A80A59B98BC616D3ABF91C45CF804C8E2"
+  }
+]
