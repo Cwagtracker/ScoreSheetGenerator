@@ -123,3 +123,39 @@ it("shows the official blank template while an Obedience course still needs choi
     ),
   ).rejects.toThrow("required Level 3");
 });
+it("previews the modern Level 3 and 5 layouts while Heeling choices are pending, but blocks print export", async () => {
+  const { defaultObediencePlan } = await import("./rules");
+  for (const level of [3, 5] as const) {
+    const p = initialProject();
+    p.level = level;
+    p.className = `Obedience ${level}`;
+    p.plan = defaultObediencePlan(level, "1", "");
+    const bytes = await makePdf(
+      projectForSheets(p, "blank"),
+      undefined,
+      undefined,
+      undefined,
+      testTemplates,
+      true,
+    );
+    const task = getDocument({
+      data: new Uint8Array(bytes),
+      useSystemFonts: true,
+    });
+    const doc = await task.promise;
+    const content = await (await doc.getPage(1)).getTextContent();
+    const text = content.items.map((i) => ("str" in i ? i.str : "")).join(" ");
+    expect(text).toContain("Official deduction guide");
+    expect(text).not.toContain("DRAFT PREVIEW");
+    await task.destroy();
+    await expect(
+      makePdf(
+        projectForSheets(p, "blank"),
+        undefined,
+        undefined,
+        undefined,
+        testTemplates,
+      ),
+    ).rejects.toThrow();
+  }
+});

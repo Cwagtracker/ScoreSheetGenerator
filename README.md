@@ -75,3 +75,15 @@ Independently produced for trial hosts and judges; not an official C-Wags produc
 See `docs/reference-audit.md` for the precise read-only reference and minimal imported modules. The supplied C-Wags logo is retained under the user's existing authorization. Their inclusion grants no new trademark or redistribution rights. No open-source license is asserted for those assets.
 
 Rally sheets are drawn by `src/rally.ts` and use `public/cwags-logo.png` directly. No legacy Rally PDF template is required or distributed.
+
+## Video Obedience review package (2026-12-06)
+
+Use the Video Obedience tab for Levels 1–3. Video Levels 4 and 5 are marked Coming later; the regular Obedience program still supports Levels 1–5. Video courses have separate rules and saved project files.
+
+Choose blank sheets, event details only, or event details and participants. In the participant workflow, class-block spreadsheets use Obedience 1, Obedience 2 and Obedience 3; all blocks are treated as Video classes in this tab. Remove Rally, Scent and higher-level blocks from the existing sample before uploading. Review and finalize each class, then download the selected class or all classes in one PDF. Reordering participants changes the print order. Save the Video project to preserve the complete batch locally.
+
+The automatic requirements overlay checks the required judge position choices, Heeling instructions, Level 3 Heeling element, required exercises and Video-specific sequence locks. Level 2 opens with Heeling/Figure 8, links Call to Heel/Position Change, and ends with Stay/Leave Dog for Leash. Level 3 supports two Heeling sections, optional combinations with one following exercise, and a shared 25-point score.
+
+Each sheet includes timestamp and short/missing-pause spaces, exercise Lost/Net columns, pause and other deductions, final score and the Q/NQ/PASSED (NO SCORE)/UNDETERMINED outcomes. This is a printable judging sheet, not an electronic score calculator or a video uploader.
+
+Rules: [Video Levels 1–2 v6](https://c-wags.org/wp-content/uploads/2020/11/VideoObedienceL1-L2-7-1-2020v6.pdf), [Video Level 3 v1.9.2023](https://c-wags.org/wp-content/uploads/2023/11/Video_Ob_Level_3-4-5_2023.pdf). General video requirements and per-exercise procedure summaries appear in the Video tab and PDF. The official rule documents remain the complete reference.

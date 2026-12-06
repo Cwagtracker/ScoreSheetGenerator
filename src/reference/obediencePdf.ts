@@ -583,7 +583,7 @@ export async function createDisciplineScoreSheetPdf(
   obedienceTemplates: OfficialObediencePdfTemplates,
   logoBytes?: Uint8Array,
   plansByRound: Record<string, ObedienceClassPlan | undefined> = {},
-  options: { draftPreview?: boolean } = {},
+  options: { draftPreview?: boolean; pendingHeelingPreview?: boolean } = {},
 ) {
   const output = await PDFDocument.create();
   const font = await output.embedFont(StandardFonts.Helvetica);
@@ -601,10 +601,21 @@ export async function createDisciplineScoreSheetPdf(
           `Official Obedience Level ${level} PDF is unavailable.`,
         );
       const plan = plansByRound[round.id];
+      const planIssues = plan ? validateObediencePlan(plan) : [];
+      const allowedPendingPreview =
+        Boolean(options.pendingHeelingPreview) &&
+        planIssues.every((issue) =>
+          [
+            "L3_HEELING_ELEMENT_REQUIRED",
+            "L5_FIGURE_8_SECTION_REQUIRED",
+          ].includes(issue.code),
+        );
       const usePlan =
         Boolean(plan) &&
-        (plan?.status === "finalized" || options.draftPreview) &&
-        validateObediencePlan(plan!).length === 0;
+        (plan?.status === "finalized" ||
+          options.draftPreview ||
+          allowedPendingPreview) &&
+        (planIssues.length === 0 || allowedPendingPreview);
       const source = await PDFDocument.load(templateBytes);
       let page: PDFPage;
       // Embed only the official scoring/deduction section. This preserves

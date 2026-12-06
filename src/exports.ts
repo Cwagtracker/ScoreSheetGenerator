@@ -251,7 +251,10 @@ export async function makePdf(
     p.date,
     templates,
     logo,
-    issues.length ? {} : { [p.round]: plan },
-    { draftPreview: plan.status !== "finalized" },
+    { [p.round]: plan },
+    {
+      draftPreview: plan.status !== "finalized",
+      pendingHeelingPreview: showTemplateIfIncomplete,
+    },
   );
 }

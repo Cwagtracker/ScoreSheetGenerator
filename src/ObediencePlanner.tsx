@@ -5,6 +5,8 @@ import {
   type ObedienceClassPlan,
 } from "./rules";
 import { useState } from "react";
+import RequirementsOverlay from "./RequirementsOverlay";
+import { courseRequirements } from "./courseRequirements";
 import {
   blockForItem,
   canMoveCourseBlock,
@@ -40,6 +42,10 @@ export default function ObediencePlanner({
         <span>02</span>
         <h2>Judge's course planner</h2>
       </div>
+      <RequirementsOverlay
+        requirements={courseRequirements(plan)}
+        onFinalize={() => onChange({ ...plan, status: "finalized" })}
+      />
       <div className="plan-heading">
         <strong>Obedience {plan.level}</strong>
         <span>

@@ -23,6 +23,7 @@ import { CLASS_NAMES, DIVISIONS } from "./classes";
 import { publicAsset } from "./assets";
 import { normalizeCoursePlan } from "./planner";
 import { projectForSheets, type SheetMode } from "./sheetMode";
+import VideoWorkspace from "./VideoWorkspace";
 function App() {
   const [p, setP] = useState(initialProject),
     [mode, setMode] = useState<SheetMode>("blank"),
@@ -75,6 +76,13 @@ function App() {
   };
   const issues =
     p.discipline === "Obedience" ? validateObediencePlan(plan) : [];
+  const heelingPending = issues.some((issue) =>
+    ["L3_HEELING_ELEMENT_REQUIRED", "L5_FIGURE_8_SECTION_REQUIRED"].includes(
+      issue.code,
+    ),
+  );
+  const heelingMessage =
+    "The Heeling pattern is still waiting to be selected before this sheet is ready for printing.";
   useEffect(() => {
     if (mode !== "blank") return;
     let cancelled = false;
@@ -207,6 +215,7 @@ function App() {
         <div className="intro">
           <h1>Print your C-Wags score sheets</h1>
           <p>Choose how much you want to fill in before printing.</p>
+          <small>Version 2026-12-06 · Video Levels 1–3 review package</small>
         </div>
         <section className="sheet-choices" aria-label="Sheet type">
           <h2>Choose your sheets</h2>
@@ -827,17 +836,39 @@ function App() {
               )}
               {preview && (
                 <>
-                  <a
-                    className="button download"
-                    href={preview}
-                    download="cwags-score-sheets.pdf"
+                  {issues.length === 0 && (
+                    <>
+                      <a
+                        className="button download"
+                        href={preview}
+                        download="cwags-score-sheets.pdf"
+                      >
+                        Download PDF
+                      </a>
+                      <a href={preview} target="_blank" rel="noreferrer">
+                        Open full-size preview
+                      </a>
+                    </>
+                  )}
+                  {heelingPending && (
+                    <p className="heeling-pending-message" role="status">
+                      {heelingMessage}
+                    </p>
+                  )}
+                  <div
+                    className="sheet-preview-frame"
+                    tabIndex={heelingPending ? 0 : undefined}
+                    aria-label={
+                      heelingPending ? heelingMessage : "Sheet preview"
+                    }
                   >
-                    Download PDF
-                  </a>
-                  <a href={preview} target="_blank" rel="noreferrer">
-                    Open full-size preview
-                  </a>
-                  <Preview url={preview} />
+                    <Preview url={preview} />
+                    {heelingPending && (
+                      <div className="preview-pending-hover" aria-hidden="true">
+                        {heelingMessage}
+                      </div>
+                    )}
+                  </div>
                 </>
               )}
               <p className="hint">
@@ -869,8 +900,35 @@ function App() {
     </>
   );
 }
+function Studio() {
+  const [section, setSection] = useState<"standard" | "video">("standard");
+  return (
+    <>
+      <nav className="studio-sections" aria-label="Score sheet program">
+        <button
+          aria-pressed={section === "standard"}
+          onClick={() => setSection("standard")}
+        >
+          Rally · Obedience · Scent
+        </button>
+        <button
+          aria-pressed={section === "video"}
+          onClick={() => setSection("video")}
+        >
+          Video Obedience · Levels 1–3
+        </button>
+      </nav>
+      <div hidden={section !== "standard"}>
+        <App />
+      </div>
+      <div hidden={section !== "video"}>
+        <VideoWorkspace />
+      </div>
+    </>
+  );
+}
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <App />
+    <Studio />
   </React.StrictMode>,
 );
