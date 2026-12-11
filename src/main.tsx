@@ -220,7 +220,7 @@ function App({ active = true }: { active?: boolean }) {
         <div className="intro">
           <h1>Print your C-Wags score sheets</h1>
           <p>Choose how much you want to fill in before printing.</p>
-          <small>Version 2026-12-11 · Loading reliability update</small>
+          <small>Version 2026-12-11</small>
         </div>
         <section className="sheet-choices" aria-label="Sheet type">
           <h2>Choose your sheets</h2>
