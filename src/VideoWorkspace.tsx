@@ -9,7 +9,7 @@ import {
 import { projectForSheets, type SheetMode } from "./sheetMode";
 import { groupParticipantRows, parseCsv } from "./importRows";
 import { importedProjects } from "./batch";
-import Preview from "./Preview";
+import Preview from "./DeferredPreview";
 import RequirementsOverlay from "./RequirementsOverlay";
 import {
   newVideoCourse,
@@ -22,7 +22,7 @@ import {
   type VideoCourse,
   type VideoLevel,
 } from "./video";
-import { makeVideoPdf } from "./videoPdf";
+import { runPdfJob, makeVideoPdfInWorker as makeVideoPdf } from "./pdfJobs";
 const save = (bytes: BlobPart, name: string, type: string) => {
   const url = URL.createObjectURL(new Blob([bytes], { type }));
   const a = document.createElement("a");
@@ -31,7 +31,11 @@ const save = (bytes: BlobPart, name: string, type: string) => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
-export default function VideoWorkspace() {
+export default function VideoWorkspace({
+  visible = true,
+}: {
+  visible?: boolean;
+}) {
   const [courses, setCourses] = useState<VideoCourse[]>(() => [
       newVideoCourse(),
     ]),
@@ -56,19 +60,22 @@ export default function VideoWorkspace() {
   const update = (patch: Partial<Project>) =>
     change({ project: { ...p, ...patch } });
   useEffect(() => {
+    if (!visible) return;
+    const controller = new AbortController();
     let cancelled = false,
       url = "";
     setPreview("");
     setError("");
     const timer = window.setTimeout(() => {
       void (async () => {
-        const response = await fetch(publicAsset("cwags-logo.png"));
+        const response = await fetch(publicAsset("cwags-logo.png"), {
+          signal: controller.signal,
+        });
         if (!response.ok) throw Error("Unable to load logo.");
-        const bytes = await makeVideoPdf(
-          [course],
-          mode,
-          true,
-          new Uint8Array(await response.arrayBuffer()),
+        const bytes = await runPdfJob(
+          "video",
+          [[course], mode, true, new Uint8Array(await response.arrayBuffer())],
+          controller.signal,
         );
         if (cancelled) return;
         url = URL.createObjectURL(
@@ -81,10 +88,11 @@ export default function VideoWorkspace() {
     }, 200);
     return () => {
       cancelled = true;
+      controller.abort();
       clearTimeout(timer);
       if (url) URL.revokeObjectURL(url);
     };
-  }, [course, mode]);
+  }, [course, mode, visible]);
   async function download(all = false) {
     setBusy(true);
     setError("");
@@ -707,7 +715,7 @@ export default function VideoWorkspace() {
             </p>
           )}
           {error && <p role="alert">{error}</p>}
-          {preview && <Preview url={preview} />}
+          {visible && preview && <Preview url={preview} />}
           <button
             className="primary"
             disabled={busy || !ready || !course.finalized}

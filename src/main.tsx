@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   initialProject,
@@ -11,20 +11,24 @@ import {
   validateObediencePlan,
   type ObedienceLevel,
 } from "./rules";
-import { makePdf, makeScentWorkbook } from "./pdf";
+import { makeScentWorkbook } from "./pdf";
+import {
+  runPdfJob,
+  makePdfInWorker as makePdf,
+  makeBatchPdfInWorker as makeBatchPdf,
+} from "./pdfJobs";
 import ObediencePlanner from "./ObediencePlanner";
 import type { RallyCourseMapUpload } from "./rally";
 import "./style.css";
-import Preview from "./Preview";
+import Preview from "./DeferredPreview";
 import ParticipantImport from "./ParticipantImport";
 import ParticipantOrder from "./CompetitorOrder";
-import { makeBatchPdf } from "./batch";
 import { CLASS_NAMES, DIVISIONS } from "./classes";
 import { publicAsset } from "./assets";
 import { normalizeCoursePlan } from "./planner";
 import { projectForSheets, type SheetMode } from "./sheetMode";
-import VideoWorkspace from "./VideoWorkspace";
-function App() {
+const VideoWorkspace = lazy(() => import("./VideoWorkspace"));
+function App({ active = true }: { active?: boolean }) {
   const [p, setP] = useState(initialProject),
     [mode, setMode] = useState<SheetMode>("blank"),
     [preview, setPreview] = useState(""),
@@ -84,23 +88,23 @@ function App() {
   const heelingMessage =
     "The Heeling pattern is still waiting to be selected before this sheet is ready for printing.";
   useEffect(() => {
-    if (mode !== "blank") return;
+    if (!active || mode !== "blank") return;
     let cancelled = false;
     let url = "";
+    const controller = new AbortController();
     setBusy(true);
     setError("");
     const timer = window.setTimeout(() => {
       void (async () => {
-        const response = await fetch(publicAsset("cwags-logo.png"));
+        const response = await fetch(publicAsset("cwags-logo.png"), {
+          signal: controller.signal,
+        });
         if (!response.ok) throw Error("Unable to load the sheet logo.");
         const logo = new Uint8Array(await response.arrayBuffer());
-        const bytes = await makePdf(
-          projectForSheets(p, "blank"),
-          map,
-          undefined,
-          logo,
-          undefined,
-          true,
+        const bytes = await runPdfJob(
+          "single",
+          [projectForSheets(p, "blank"), map, undefined, logo, undefined, true],
+          controller.signal,
         );
         if (cancelled) return;
         url = URL.createObjectURL(
@@ -120,10 +124,11 @@ function App() {
     }, 200);
     return () => {
       cancelled = true;
+      controller.abort();
       window.clearTimeout(timer);
       if (url) URL.revokeObjectURL(url);
     };
-  }, [mode, p, map]);
+  }, [active, mode, p, map]);
   const save = (blob: Blob, name: string) => {
     const url = URL.createObjectURL(blob),
       a = document.createElement("a");
@@ -215,7 +220,7 @@ function App() {
         <div className="intro">
           <h1>Print your C-Wags score sheets</h1>
           <p>Choose how much you want to fill in before printing.</p>
-          <small>Version 2026-12-06 · Video Levels 1–3 review package</small>
+          <small>Version 2026-12-11 · Loading reliability update</small>
         </div>
         <section className="sheet-choices" aria-label="Sheet type">
           <h2>Choose your sheets</h2>
@@ -296,7 +301,7 @@ function App() {
                 <a href={batchPreview} target="_blank" rel="noreferrer">
                   Open full-size PDF
                 </a>
-                <Preview url={batchPreview} />
+                {active && <Preview url={batchPreview} />}
               </section>
             )}
           </>
@@ -862,7 +867,7 @@ function App() {
                       heelingPending ? heelingMessage : "Sheet preview"
                     }
                   >
-                    <Preview url={preview} />
+                    {active && <Preview url={preview} />}
                     {heelingPending && (
                       <div className="preview-pending-hover" aria-hidden="true">
                         {heelingMessage}
@@ -902,6 +907,7 @@ function App() {
 }
 function Studio() {
   const [section, setSection] = useState<"standard" | "video">("standard");
+  const [videoOpened, setVideoOpened] = useState(false);
   return (
     <>
       <nav className="studio-sections" aria-label="Score sheet program">
@@ -913,16 +919,23 @@ function Studio() {
         </button>
         <button
           aria-pressed={section === "video"}
-          onClick={() => setSection("video")}
+          onClick={() => {
+            setVideoOpened(true);
+            setSection("video");
+          }}
         >
           Video Obedience · Levels 1–3
         </button>
       </nav>
       <div hidden={section !== "standard"}>
-        <App />
+        <App active={section === "standard"} />
       </div>
       <div hidden={section !== "video"}>
-        <VideoWorkspace />
+        {videoOpened && (
+          <Suspense fallback={<p role="status">Loading Video Obedience…</p>}>
+            <VideoWorkspace visible={section === "video"} />
+          </Suspense>
+        )}
       </div>
     </>
   );
