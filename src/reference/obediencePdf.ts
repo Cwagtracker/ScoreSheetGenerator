@@ -485,13 +485,14 @@ function addPlannedExerciseTable(
       index === setupNotes.length - 1 && plan.level === 3 ? bold : font,
       note,
       27,
-      bottom - 19 - index * 10,
+      bottom - 11 - index * 10,
       558,
       index === 0 ? 7.2 : 6.5,
     ),
   );
-  const generalY = bottom - 19 - setupNotes.length * 11;
-  const summaryY = generalY - 33;
+  const generalY = bottom - 11 - setupNotes.length * 11;
+  // Keep the scoring frame in place and leave clearance below both lines.
+  const summaryY = generalY - 41;
   page.drawText("GENERAL NON-QUALIFYING CONDITIONS", {
     x: 27,
     y: generalY,

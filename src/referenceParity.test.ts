@@ -90,7 +90,23 @@ for (const level of [1, 2, 3, 4, 5] as ObedienceLevel[])
     );
     const actual = await makePdf(p, undefined, undefined, logo, testTemplates);
     expect(await content(actual)).toEqual(await content(expected));
-    expect(await content(actual)).toHaveLength(1);
+    const pages = await content(actual);
+    expect(pages).toHaveLength(1);
+    const total = pages[0].find((item) => item.text?.startsWith("TOTAL:"))!;
+    const general = pages[0].find(
+      (item) => item.text === "GENERAL NON-QUALIFYING CONDITIONS",
+    )!;
+    const conditions = pages[0].filter(
+      (item) =>
+        item.x !== undefined &&
+        item.x >= 188 &&
+        item.y !== undefined &&
+        item.y <= general.y! &&
+        item.y > total.y!,
+    );
+    expect(conditions.length).toBeGreaterThan(0);
+    for (const line of conditions)
+      expect(line.y!).toBeGreaterThanOrEqual(total.y! + 24);
   }, 30000);
 it("Scent workbook preserves the original worksheet XML and 50% Letter print setup", () => {
   const p = initialProject();
