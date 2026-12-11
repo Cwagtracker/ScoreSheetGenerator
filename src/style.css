@@ -1,5 +1,5 @@
 :root {
-  font-size: 24px;
+  font-size: 20.8px;
   font-family: "DM Sans", Arial, sans-serif;
   color: #203d37;
   background: #f5f5ef;
@@ -405,7 +405,7 @@ footer {
 a {
   color: #365c42;
 }
-@media (max-width: 79.6875rem) {
+@media (max-width: 69.0625rem) {
   .workspace {
     grid-template-columns: 1fr;
   }
@@ -428,7 +428,7 @@ a {
     position: static;
   }
 }
-@media (max-width: 45rem) {
+@media (max-width: 39rem) {
   .fields {
     grid-template-columns: 1fr;
   }
@@ -668,7 +668,7 @@ a {
 .management-planner .course li {
   align-items: flex-start;
 }
-@media (max-width: 56.25rem) {
+@media (max-width: 48.75rem) {
   .deduction-grid {
     grid-template-columns: 1fr;
   }
@@ -706,7 +706,7 @@ a {
 .workflow-heading {
   background: #edf1e8;
 }
-@media (max-width: 71.25rem) {
+@media (max-width: 61.75rem) {
   .sample-layout {
     grid-template-columns: 1fr;
     gap: 0.5rem;
@@ -773,7 +773,7 @@ main {
 .upload-step h3 {
   margin-top: 0;
 }
-@media (max-width: 71.25rem) {
+@media (max-width: 61.75rem) {
   .sheet-choice-grid {
     grid-template-columns: 1fr;
   }
@@ -861,7 +861,7 @@ main {
   font-size: 0.75rem;
   margin: 0.3125rem 0 0;
 }
-@media (max-width: 71.25rem) {
+@media (max-width: 61.75rem) {
   .requirements-overlay {
     max-height: 45vh;
     bottom: 0.75rem;

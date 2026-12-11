@@ -7,7 +7,7 @@ export default function RequirementsOverlay({
   requirements: CourseRequirement[];
   onFinalize: () => void;
 }) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const titleId = useId();
   const done = requirements.filter((item) => item.complete).length;
   const clear = done === requirements.length;

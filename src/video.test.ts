@@ -95,7 +95,7 @@ it("shows the video entry, levels, pending checklist and print gating", () => {
   const html = renderToStaticMarkup(createElement(VideoWorkspace));
   expect(html).toContain("Video Obedience score sheets");
   expect(html).toContain("Coming later");
-  expect(html).toContain("Course requirements");
+  expect(html).toContain("Requirements:");
   expect(html).toContain('disabled="">Download selected class PDF');
 });
 it("produces modern one-page sheets for each level, supports blank previews and gates unfinished export", async () => {

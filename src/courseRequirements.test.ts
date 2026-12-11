@@ -36,7 +36,7 @@ it("required choice ticks automatically after an element is chosen", () => {
   plan.judgeOptions.level3HeelingRequiredElement = "270-turn";
   expect(courseRequirements(plan).every((item) => item.complete)).toBe(true);
 });
-it("overlay names pending choices and prevents finalization until clear", () => {
+it("checklist starts closed while its button reports course readiness", () => {
   const plan = defaultObediencePlan(3, "1", "");
   const pending = renderToStaticMarkup(
     createElement(RequirementsOverlay, {
@@ -44,8 +44,8 @@ it("overlay names pending choices and prevents finalization until clear", () => 
       onFinalize: () => {},
     }),
   );
-  expect(pending).toContain('disabled=""');
-  expect(pending).toContain("Required:");
+  expect(pending).toContain('aria-expanded="false"');
+  expect(pending).not.toContain("<aside");
   expect(pending).not.toContain("All clear");
   plan.judgeOptions.level3HeelingRequiredElement = "circle";
   const ready = renderToStaticMarkup(
@@ -55,5 +55,6 @@ it("overlay names pending choices and prevents finalization until clear", () => 
     }),
   );
   expect(ready).toContain("All clear");
-  expect(ready).not.toContain('disabled=""');
+  expect(ready).toContain('aria-expanded="false"');
+  expect(ready).not.toContain("<aside");
 });
